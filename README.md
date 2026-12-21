@@ -1,6 +1,6 @@
 # rxjs-crypto-market-streams
 
-[![npm version](https://img.shields.io/badge/version-0.1.1-blue)](https://github.com/harbourlark/rxjs-crypto-market-streams/blob/main/CHANGELOG.md)
+[![npm version](https://img.shields.io/badge/version-0.2.0-blue)](https://github.com/harbourlark/rxjs-crypto-market-streams/blob/main/CHANGELOG.md)
 [![TypeScript strict](https://img.shields.io/badge/TypeScript-strict-3178c6)](https://www.typescriptlang.org/)
 [![RxJS 7](https://img.shields.io/badge/RxJS-7-b7178c)](https://rxjs.dev/)
 [![Node >=20](https://img.shields.io/badge/node-%3E%3D20-339933)](https://nodejs.org/)
@@ -21,6 +21,8 @@ Powered by the typed Node.js / TypeScript exchange SDKs from [Siebly](https://si
   - `distinctPrice(minDeltaBps)`: filters out noisy mid ticks unless price moved by at least `minDeltaBps`.
   - `rollingMidStats(windowSize)`: maintains a per-coin sliding window (`scan`) emitting latest price, mean, min, max, and window change in basis points.
   - `spreadAlerts(thresholdBps)`: emits typed `SpreadAlert` events whenever cross-exchange spread crosses your threshold.
+- **Zero-network analytics subpath**: `rxjs-crypto-market-streams/analytics` adds pure market analytics helpers (`computeOrderBookImbalance`, `summariseCrossExchangeSpread`, `rankHyperliquidFundingExtremes`) and composable RxJS pipeable operators (`mapOrderBookImbalance`, `mapCrossExchangeSpread`, `filterSpreadAboveBps`, `mapHyperliquidFundingExtremes`), also re-exported from the package root.
+- **Unit tested offline**: a `node:test` suite covers every analytics helper and operator without any network access, and runs in CI on Node 20 and 22.
 - **Lazy Siebly client cache**: one public REST client per exchange, created on first use and reused by every request and polling stream (`getPublicClient`, `getHyperliquidClient`, `clearClientCache`, `publicClientCacheSize`).
 - **Strict input validation**: every library function, Observable factory and CLI command validates symbols, coin lists, exchange lists, depth, intervals, limits and timings up front and throws a typed `ValidationError`. Lists are deduplicated with order preserved.
 - **Hardened CLI**: `--flag value` and `--flag=value`, `--json`, `--exchanges`, `--timeout`, `-v`, `-h`, and exit code `2` for invalid input.
@@ -42,6 +44,7 @@ Powered by the typed Node.js / TypeScript exchange SDKs from [Siebly](https://si
  │   new Observable(WebsocketClient) -> share()  (live WS)    │
  │                          │                                 │
  │  operators.ts  distinctPrice  rollingMidStats  spreadAlerts│
+ │  analytics.ts  pure helpers + operators (zero network)    │
  │                          │                                 │
  │  exchanges.ts  normalised books, perps, candles            │
  │                          │                                 │
@@ -98,6 +101,12 @@ Run the live mainnet smoke test (zero API keys required):
 
 ```bash
 npm run smoke
+```
+
+Run the offline unit test suite (no network access):
+
+```bash
+npm test
 ```
 
 ## Usage Examples
@@ -188,7 +197,68 @@ try {
 }
 ```
 
-### 6. CLI
+### 6. Analytics subpath and RxJS analytics operators (v0.2.0)
+
+The `rxjs-crypto-market-streams/analytics` entry point is zero-network: it only transforms the normalised objects the streams emit, so it is safe to use in tests, workers and browser bundles.
+
+```ts
+import { createCrossExchangeSpread$, createHyperliquidL2Book$, createHyperliquidPerps$ } from 'rxjs-crypto-market-streams';
+import {
+  computeOrderBookImbalance,
+  filterSpreadAboveBps,
+  mapCrossExchangeSpread,
+  mapHyperliquidFundingExtremes,
+  mapOrderBookImbalance,
+} from 'rxjs-crypto-market-streams/analytics';
+
+// Live Hyperliquid L2 book -> notional-weighted imbalance over the top 5 levels
+createHyperliquidL2Book$('BTC', 10)
+  .pipe(mapOrderBookImbalance({ levels: 5 }))
+  .subscribe((imb) => {
+    console.log(imb.market, 'imbalance', imb.imbalance, imb.dominantSide);
+  });
+
+// Cross-exchange snapshots -> keep spreads >= 5 bps -> summary
+createCrossExchangeSpread$('ETH', { intervalMs: 5_000 })
+  .pipe(filterSpreadAboveBps(5), mapCrossExchangeSpread())
+  .subscribe((summary) => {
+    console.log(summary.lowestMidExchange, '->', summary.highestMidExchange, summary.midSpreadBps, 'bps');
+  });
+
+// Hyperliquid perpetuals -> top 5 funding extremes by absolute funding rate
+createHyperliquidPerps$(['BTC', 'ETH', 'SOL', 'HYPE'])
+  .pipe(mapHyperliquidFundingExtremes({ limit: 5 }))
+  .subscribe((ranked) => console.table(ranked));
+
+// Pure helper, no Observable required
+const imbalance = computeOrderBookImbalance({
+  exchange: 'binance',
+  market: 'BTCUSDT',
+  symbol: 'BTC',
+  bids: [{ price: 100, size: 3 }],
+  asks: [{ price: 101, size: 1 }],
+  spreadBps: null,
+  topBidDepthUsd: 0,
+  topAskDepthUsd: 0,
+  latencyMs: 0,
+  timestampMs: Date.now(),
+});
+console.log(imbalance.imbalance);
+```
+
+| Export | Kind | Input | Output |
+| --- | --- | --- | --- |
+| `computeOrderBookImbalance(book, options?)` | Pure helper | `NormalizedOrderBook` | `OrderBookImbalance` (notional-weighted, -1 to 1) |
+| `summariseCrossExchangeSpread(snapshot)` | Pure helper | `CrossExchangeSpreadSnapshot` | `CrossExchangeSpreadSummary` |
+| `rankHyperliquidFundingExtremes(perps, options?)` | Pure helper | `ReadonlyArray<HyperliquidPerp>` | `ReadonlyArray<HyperliquidFundingExtreme>` |
+| `mapOrderBookImbalance(options?)` | Operator | `NormalizedOrderBook` | `OrderBookImbalance` |
+| `mapCrossExchangeSpread()` | Operator | `CrossExchangeSpreadSnapshot` | `CrossExchangeSpreadSummary` |
+| `filterSpreadAboveBps(minSpreadBps)` | Operator | `CrossExchangeSpreadSnapshot` | same, filtered |
+| `mapHyperliquidFundingExtremes(options?)` | Operator | `ReadonlyArray<HyperliquidPerp>` | `ReadonlyArray<HyperliquidFundingExtreme>` |
+
+Invalid analytics options throw the same typed `ValidationError` used elsewhere in the library.
+
+### 7. CLI
 
 Installed globally or via `npx`, the binary is `rxjs-crypto-market-streams`. From a clone:
 

@@ -72,3 +72,20 @@ export {
   validateSymbol,
   validateTimeoutMs,
 } from './validation.js';
+
+export {
+  computeOrderBookImbalance,
+  summariseCrossExchangeSpread,
+  rankHyperliquidFundingExtremes,
+  mapOrderBookImbalance,
+  mapCrossExchangeSpread,
+  filterSpreadAboveBps,
+  mapHyperliquidFundingExtremes,
+  type CrossExchangeSpreadSummary,
+  type FundingDirection,
+  type HyperliquidFundingExtreme,
+  type OrderBookImbalance,
+  type OrderBookImbalanceOptions,
+  type OrderBookImbalanceSide,
+  type RankHyperliquidFundingOptions,
+} from './analytics.js';

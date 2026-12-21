@@ -1,6 +1,6 @@
 {
   "name": "rxjs-crypto-market-streams",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "description": "Composable RxJS Observables and custom operators for live Hyperliquid WebSocket streams and 10 crypto exchange APIs in strict TypeScript, built on the Siebly SDKs with zero API keys required.",
   "author": "harbourlark",
   "license": "MIT",
@@ -15,6 +15,10 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
     },
+    "./analytics": {
+      "types": "./dist/analytics.d.ts",
+      "import": "./dist/analytics.js"
+    },
     "./cli": {
       "types": "./dist/cli.d.ts",
       "import": "./dist/cli.js"
@@ -23,10 +27,11 @@
   },
   "scripts": {
     "build": "tsc",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.test.json",
     "start": "node dist/cli.js",
     "smoke": "npm run build && node dist/smoke.js",
-    "prepublishOnly": "npm run typecheck && npm run build"
+    "test": "tsc -p tsconfig.test.json && node --test .test-dist/test/*.test.js",
+    "prepublishOnly": "npm run typecheck && npm run build && npm test"
   },
   "keywords": [
     "hyperliquid-api",
@@ -54,14 +59,17 @@
     "gateio",
     "coinbase",
     "kraken",
-    "htx"
+    "htx",
+    "observables"
   ],
   "engines": {
     "node": ">=20.0.0"
   },
   "files": [
     "dist",
-    "!dist/smoke.*"
+    "!dist/smoke.*",
+    "!dist/*.test.*",
+    "!dist/test"
   ],
   "repository": {
     "type": "git",
