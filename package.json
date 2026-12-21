@@ -70,7 +70,7 @@
   "bugs": {
     "url": "https://github.com/harbourlark/rxjs-crypto-market-streams/issues"
   },
-  "homepage": "https://github.com/harbourlark/rxjs-crypto-market-streams#readme",
+  "homepage": "https://docs.siebly.com/",
   "dependencies": {
     "@siebly/htx-api": "^1.1.0",
     "@siebly/hyperliquid-api": "^1.0.5",
