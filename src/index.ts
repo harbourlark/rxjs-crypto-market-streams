@@ -46,3 +46,29 @@ export {
   rollingMidStats,
   spreadAlerts,
 } from './operators.js';
+
+export {
+  clearClientCache,
+  getHyperliquidClient,
+  getPublicClient,
+  publicClientCacheSize,
+  type PublicClientMap,
+} from './clients.js';
+
+export {
+  ValidationError,
+  validateAddress,
+  validateCoins,
+  validateCount,
+  validateDepth,
+  validateDurationMs,
+  validateExchange,
+  validateExchanges,
+  validateInteger,
+  validateInterval,
+  validateLimit,
+  validatePollMs,
+  validateRetries,
+  validateSymbol,
+  validateTimeoutMs,
+} from './validation.js';

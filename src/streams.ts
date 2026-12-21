@@ -14,7 +14,6 @@ import {
   of,
   retry,
   share,
-  throwError,
   timeout,
   timer,
 } from 'rxjs';
@@ -24,9 +23,21 @@ import {
   fetchHyperliquidPerps,
   fetchOrderBook,
   finalizeBook,
-  normalizeBase,
   round,
 } from './exchanges.js';
+import {
+  validateAddress,
+  validateCoins,
+  validateDepth,
+  validateExchange,
+  validateExchanges,
+  validateInterval,
+  validateLimit,
+  validatePollMs,
+  validateRetries,
+  validateSymbol,
+  validateTimeoutMs,
+} from './validation.js';
 import {
   ALL_EXCHANGES,
   type Candle,
@@ -49,6 +60,23 @@ const quietLogger: DefaultLogger = {
 function toErrorMessage(err: unknown): string {
   if (err instanceof Error) return err.message;
   return String(err);
+}
+
+interface ResolvedPollOptions {
+  readonly intervalMs: number | undefined;
+  readonly timeoutMs: number;
+  readonly retries: number;
+}
+
+function resolvePollOptions(options: PollStreamOptions, minIntervalMs: number): ResolvedPollOptions {
+  return {
+    intervalMs:
+      options.intervalMs === undefined
+        ? undefined
+        : Math.max(minIntervalMs, validatePollMs(options.intervalMs)),
+    timeoutMs: options.timeoutMs === undefined ? 8_000 : validateTimeoutMs(options.timeoutMs),
+    retries: options.retries === undefined ? 1 : validateRetries(options.retries),
+  };
 }
 
 export interface PollStreamOptions {
@@ -74,19 +102,21 @@ export function createOrderBook$(
   depth = 10,
   options: PollStreamOptions = {},
 ): Observable<NormalizedOrderBook> {
-  const timeoutMs = options.timeoutMs ?? 8_000;
-  const retries = options.retries ?? 1;
+  const venue = validateExchange(exchange);
+  const base = validateSymbol(symbol);
+  const levels = validateDepth(depth);
+  const { intervalMs, timeoutMs, retries } = resolvePollOptions(options, 500);
 
-  const single$ = defer(() => fetchOrderBook(exchange, symbol, depth)).pipe(
+  const single$ = defer(() => fetchOrderBook(venue, base, levels)).pipe(
     timeout({ each: timeoutMs }),
     retry({ count: retries, delay: 300 }),
   );
 
-  if (options.intervalMs === undefined) {
+  if (intervalMs === undefined) {
     return single$;
   }
 
-  return timer(0, Math.max(500, options.intervalMs)).pipe(exhaustMap(() => single$));
+  return timer(0, intervalMs).pipe(exhaustMap(() => single$));
 }
 
 type ExchangeOutcome =
@@ -102,11 +132,12 @@ export function createCrossExchangeSpread$(
   rawSymbol: string,
   options: CrossExchangeOptions = {},
 ): Observable<CrossExchangeSpreadSnapshot> {
-  const symbol = normalizeBase(rawSymbol);
+  const symbol = validateSymbol(rawSymbol);
   const exchanges =
-    options.exchanges && options.exchanges.length > 0 ? options.exchanges : ALL_EXCHANGES;
-  const timeoutMs = options.timeoutMs ?? 8_000;
-  const retries = options.retries ?? 1;
+    options.exchanges && options.exchanges.length > 0
+      ? validateExchanges(options.exchanges)
+      : ALL_EXCHANGES;
+  const { intervalMs, timeoutMs, retries } = resolvePollOptions(options, 1_000);
 
   const snapshot$ = defer(() => {
     const requests = exchanges.map((exchange) =>
@@ -182,11 +213,11 @@ export function createCrossExchangeSpread$(
     );
   });
 
-  if (options.intervalMs === undefined) {
+  if (intervalMs === undefined) {
     return snapshot$;
   }
 
-  return timer(0, Math.max(1_000, options.intervalMs)).pipe(exhaustMap(() => snapshot$));
+  return timer(0, intervalMs).pipe(exhaustMap(() => snapshot$));
 }
 
 /**
@@ -197,19 +228,19 @@ export function createHyperliquidPerps$(
   coins: ReadonlyArray<string> = ['BTC', 'ETH', 'SOL', 'HYPE'],
   options: PollStreamOptions = {},
 ): Observable<ReadonlyArray<HyperliquidPerp>> {
-  const timeoutMs = options.timeoutMs ?? 8_000;
-  const retries = options.retries ?? 1;
+  const wanted = coins.length === 0 ? [] : validateCoins(coins);
+  const { intervalMs, timeoutMs, retries } = resolvePollOptions(options, 1_000);
 
-  const single$ = defer(() => fetchHyperliquidPerps(coins)).pipe(
+  const single$ = defer(() => fetchHyperliquidPerps(wanted)).pipe(
     timeout({ each: timeoutMs }),
     retry({ count: retries, delay: 300 }),
   );
 
-  if (options.intervalMs === undefined) {
+  if (intervalMs === undefined) {
     return single$;
   }
 
-  return timer(0, Math.max(1_000, options.intervalMs)).pipe(exhaustMap(() => single$));
+  return timer(0, intervalMs).pipe(exhaustMap(() => single$));
 }
 
 /**
@@ -221,35 +252,34 @@ export function createHyperliquidCandles$(
   limit = 24,
   options: PollStreamOptions = {},
 ): Observable<ReadonlyArray<Candle>> {
-  const timeoutMs = options.timeoutMs ?? 8_000;
-  const retries = options.retries ?? 1;
+  const base = validateSymbol(coin, 'coin');
+  const barInterval = validateInterval(interval);
+  const bars = validateLimit(limit);
+  const { intervalMs, timeoutMs, retries } = resolvePollOptions(options, 2_000);
 
-  const single$ = defer(() => fetchHyperliquidCandles(coin, interval, limit)).pipe(
+  const single$ = defer(() => fetchHyperliquidCandles(base, barInterval, bars)).pipe(
     timeout({ each: timeoutMs }),
     retry({ count: retries, delay: 300 }),
   );
 
-  if (options.intervalMs === undefined) {
+  if (intervalMs === undefined) {
     return single$;
   }
 
-  return timer(0, Math.max(2_000, options.intervalMs)).pipe(exhaustMap(() => single$));
+  return timer(0, intervalMs).pipe(exhaustMap(() => single$));
 }
 
 /**
  * Read-only Hyperliquid perp account summary Observable. Validates the 0x EVM
- * address before issuing a network call.
+ * address synchronously (throws ValidationError) before any network call.
  */
 export function createHyperliquidAccount$(
   wallet: string,
   timeoutMs = 8_000,
 ): Observable<HyperliquidAccount> {
-  const cleaned = wallet.trim();
-  if (!/^0x[a-fA-F0-9]{40}$/.test(cleaned)) {
-    return throwError(() => new Error('Address must be a 42-character 0x EVM address'));
-  }
-
-  return defer(() => fetchHyperliquidAccount(cleaned)).pipe(timeout({ each: timeoutMs }));
+  const address = validateAddress(wallet);
+  const each = validateTimeoutMs(timeoutMs);
+  return defer(() => fetchHyperliquidAccount(address)).pipe(timeout({ each }));
 }
 
 /**
@@ -261,7 +291,7 @@ export function createHyperliquidAccount$(
 export function createHyperliquidMids$(
   coins: ReadonlyArray<string> = ['BTC', 'ETH', 'SOL', 'HYPE'],
 ): Observable<MidPriceUpdate> {
-  const wanted = coins.map((c) => normalizeBase(c)).filter((c) => c.length > 0);
+  const wanted = validateCoins(coins);
 
   return new Observable<MidPriceUpdate>((subscriber) => {
     const ws = new WebsocketClient({ connectionTimeout: 10_000 }, quietLogger);
@@ -307,8 +337,8 @@ export function createHyperliquidL2Book$(
   rawCoin: string,
   rawDepth = 10,
 ): Observable<NormalizedOrderBook> {
-  const coin = normalizeBase(rawCoin);
-  const depth = Math.max(1, Math.min(rawDepth, 20));
+  const coin = validateSymbol(rawCoin, 'coin');
+  const depth = validateDepth(rawDepth, 20);
 
   return new Observable<NormalizedOrderBook>((subscriber) => {
     const ws = new WebsocketClient({ connectionTimeout: 10_000 }, quietLogger);

@@ -1,51 +1,76 @@
 {
   "name": "rxjs-crypto-market-streams",
-  "version": "0.1.0",
-  "description": "Composable RxJS Observables and custom operators for live Hyperliquid WebSocket streams and 10 crypto exchanges in strict TypeScript, with zero API keys required.",
+  "version": "0.1.1",
+  "description": "Composable RxJS Observables and custom operators for live Hyperliquid WebSocket streams and 10 crypto exchange APIs in strict TypeScript, built on the Siebly SDKs with zero API keys required.",
+  "author": "harbourlark",
   "license": "MIT",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
+  "bin": {
+    "rxjs-crypto-market-streams": "./dist/cli.js"
+  },
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
-    }
+    },
+    "./cli": {
+      "types": "./dist/cli.d.ts",
+      "import": "./dist/cli.js"
+    },
+    "./package.json": "./package.json"
   },
   "scripts": {
     "build": "tsc",
     "typecheck": "tsc --noEmit",
     "start": "node dist/cli.js",
-    "smoke": "npm run build && node dist/smoke.js"
+    "smoke": "npm run build && node dist/smoke.js",
+    "prepublishOnly": "npm run typecheck && npm run build"
   },
   "keywords": [
+    "hyperliquid-api",
+    "hyperliquid-sdk",
+    "hyperliquid-typescript-sdk",
+    "hyperliquid-javascript-sdk",
+    "binance-api",
+    "binance-typescript-sdk",
+    "crypto-exchange-api",
     "rxjs",
     "observable",
-    "reactive",
+    "reactive-streams",
     "typescript",
-    "hyperliquid",
-    "crypto",
-    "market-data",
     "websocket",
+    "market-data",
     "orderbook",
     "funding-rate",
+    "siebly",
+    "hyperliquid",
     "binance",
     "bybit",
     "okx",
+    "bitget",
+    "kucoin",
+    "gateio",
     "coinbase",
-    "kraken"
+    "kraken",
+    "htx"
   ],
   "engines": {
     "node": ">=20.0.0"
   },
   "files": [
-    "dist"
+    "dist",
+    "!dist/smoke.*"
   ],
   "repository": {
     "type": "git",
     "url": "git+https://github.com/harbourlark/rxjs-crypto-market-streams.git"
   },
-  "homepage": "https://docs.siebly.com/",
+  "bugs": {
+    "url": "https://github.com/harbourlark/rxjs-crypto-market-streams/issues"
+  },
+  "homepage": "https://github.com/harbourlark/rxjs-crypto-market-streams#readme",
   "dependencies": {
     "@siebly/htx-api": "^1.1.0",
     "@siebly/hyperliquid-api": "^1.0.5",
