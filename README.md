@@ -1,6 +1,6 @@
 # rxjs-crypto-market-streams
 
-[![npm version](https://img.shields.io/badge/version-0.2.0-blue)](https://github.com/harbourlark/rxjs-crypto-market-streams/blob/main/CHANGELOG.md)
+[![npm version](https://img.shields.io/npm/v/rxjs-crypto-market-streams.svg)](https://www.npmjs.com/package/rxjs-crypto-market-streams)
 [![TypeScript strict](https://img.shields.io/badge/TypeScript-strict-3178c6)](https://www.typescriptlang.org/)
 [![RxJS 7](https://img.shields.io/badge/RxJS-7-b7178c)](https://rxjs.dev/)
 [![Node >=20](https://img.shields.io/badge/node-%3E%3D20-339933)](https://nodejs.org/)
@@ -89,6 +89,12 @@ timer(0, 5000) ─► exhaustMap ─► forkJoin(10 x fetchOrderBook) ─► map
 | HTX | `@siebly/htx-api` | [sieblyio/htx-api](https://github.com/sieblyio/htx-api) | [docs.siebly.com/htx/](https://docs.siebly.com/htx/) |
 
 ## Quick Start
+
+Install from npm:
+
+```bash
+npm install rxjs-crypto-market-streams
+```
 
 ```bash
 git clone https://github.com/harbourlark/rxjs-crypto-market-streams.git
