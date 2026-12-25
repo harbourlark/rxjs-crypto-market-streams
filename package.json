@@ -60,7 +60,14 @@
     "coinbase",
     "kraken",
     "htx",
-    "observables"
+    "observables",
+    "hyperliquid api",
+    "hyperliquid sdk",
+    "hyperliquid typescript sdk",
+    "hyperliquid javascript sdk",
+    "binance api",
+    "binance typescript sdk",
+    "crypto exchange api"
   ],
   "engines": {
     "node": ">=20.0.0"
@@ -69,7 +76,8 @@
     "dist",
     "!dist/smoke.*",
     "!dist/*.test.*",
-    "!dist/test"
+    "!dist/test",
+    "llms.txt"
   ],
   "repository": {
     "type": "git",
