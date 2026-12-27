@@ -22,7 +22,7 @@ Powered by the typed Node.js / TypeScript exchange SDKs from [Siebly](https://si
   - `rollingMidStats(windowSize)`: maintains a per-coin sliding window (`scan`) emitting latest price, mean, min, max, and window change in basis points.
   - `spreadAlerts(thresholdBps)`: emits typed `SpreadAlert` events whenever cross-exchange spread crosses your threshold.
 - **Zero-network analytics subpath**: `rxjs-crypto-market-streams/analytics` adds pure market analytics helpers (`computeOrderBookImbalance`, `summariseCrossExchangeSpread`, `rankHyperliquidFundingExtremes`) and composable RxJS pipeable operators (`mapOrderBookImbalance`, `mapCrossExchangeSpread`, `filterSpreadAboveBps`, `mapHyperliquidFundingExtremes`), also re-exported from the package root.
-- **Unit tested offline**: a `node:test` suite covers every analytics helper and operator without any network access, and runs in CI on Node 20 and 22.
+- **Offline unit checks included**: a `node:test` suite covers every analytics helper and operator without any network access, and runs in CI on Node 20 and 22.
 - **Lazy Siebly client cache**: one public REST client per exchange, created on first use and reused by every request and polling stream (`getPublicClient`, `getHyperliquidClient`, `clearClientCache`, `publicClientCacheSize`).
 - **Strict input validation**: every library function, Observable factory and CLI command validates symbols, coin lists, exchange lists, depth, intervals, limits and timings up front and throws a typed `ValidationError`. Lists are deduplicated with order preserved.
 - **Hardened CLI**: `--flag value` and `--flag=value`, `--json`, `--exchanges`, `--timeout`, `-v`, `-h`, and exit code `2` for invalid input.
